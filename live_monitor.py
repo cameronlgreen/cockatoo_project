@@ -16,7 +16,7 @@ BHYVE_PASSWORD = os.environ.get("BHYVE_PASSWORD", "Cockatoo1234!")
 BHYVE_DEVICE_ID = "66f4ce315e9a4f66453d7122"
 STATION = 3
 BURST_SECONDS = 3.5
-COOLDOWN_SECONDS = 15.0
+COOLDOWN_SECONDS = 5.0
 
 TELEGRAM_TOKEN = "8542046011:AAGixULwPxZWBesqY2jjI7XndeKMbA67Avk"
 TELEGRAM_CHAT_ID = "7087305671"
@@ -24,7 +24,7 @@ VM_TOKEN  = "7db97-fcb6c-b3baf-45713-910ce-9a234-0f-0d55d606-c50d-4921-a2f2-c524
 VM_DEVICE = "bad-bird-kitchen-echo-pyowk"
 
 DETECTOR_MODEL_PATH = "yolov8n.pt"
-CLASSIFIER_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/classify/bird_classifier_v2/weights/best.pt"
+CLASSIFIER_MODEL_PATH = "runs/classify/bird_classifier_v3/weights/best.pt"
 
 SAFE_SPECIES = ["rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie"]
 TARGET_SPECIES = ["cockatoo", "galah", "pigeon"]
@@ -177,9 +177,13 @@ def trigger_alexa():
 def send_telegram_alert(img_path, caption):
     try:
         with open(img_path, "rb") as f:
-            requests.post(f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendPhoto", data={"chat_id": TELEGRAM_CHAT_ID, "caption": caption}, files={"photo": f}, timeout=10)
-    except Exception:
-        pass
+            r = requests.post(f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendPhoto", data={"chat_id": TELEGRAM_CHAT_ID, "caption": caption}, files={"photo": f}, timeout=20)
+        if r.status_code != 200:
+            print(f"[TELEGRAM API ERROR] HTTP {r.status_code}: {r.text}", flush=True)
+        else:
+            print("[TELEGRAM] Alert photo sent successfully.", flush=True)
+    except Exception as e:
+        print(f"[TELEGRAM ERROR] {e}", flush=True)
 
 def display_on_desktop(img_path):
     def _show():
@@ -299,12 +303,8 @@ def main():
         frame_has_safe = False
         safe_msg = ""
 
-        clahe = cv2.createCLAHE(clipLimit=1.8, tileGridSize=(4, 4))
         for b_crop, bw, bh in crops:
-            lab = cv2.cvtColor(b_crop, cv2.COLOR_BGR2LAB)
-            l, a, b = cv2.split(lab)
-            norm_crop = cv2.cvtColor(cv2.merge((clahe.apply(l), a, b)), cv2.COLOR_LAB2BGR)
-            res = classifier(norm_crop, imgsz=224, verbose=False)[0]
+            res = classifier(b_crop, imgsz=224, verbose=False)[0]
             top1 = res.names[res.probs.top5[0]].lower()
             top1_c = float(res.probs.top1conf)
             top2, top2_c = "", 0.0
@@ -393,6 +393,7 @@ def main():
                 interim_audio_fired = False
                 hit_path = os.path.join(TRIGGER_DIR, f"hit_{datetime.now().strftime('%d%b_%H-%M-%S')}_{sp}.jpg")
                 cv2.imwrite(hit_path, feeder_roi)
+                cv2.imwrite(os.path.join("/home/cameronlgreen/cockatoo_project/review_captures", f"eval_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{sp}_{int(cf*100)}.jpg"), feeder_roi)
                 threading.Thread(target=trigger_alexa, daemon=True).start()
                 threading.Thread(target=send_telegram_alert, args=(hit_path, f"🚨 Sprayed {sp.upper()} ({cf*100:.1f}%) | Delay: {reaction_time:.2f}s"), daemon=True).start()
                 display_on_desktop(hit_path)
