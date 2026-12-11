@@ -24,9 +24,9 @@ def get_keyboard():
     
     # Dynamic Voice Alert button
     if os.path.exists(MUTE_FILE):
-        btn_voice = types.KeyboardButton("🔊 Enable Voice")
+        btn_voice = types.KeyboardButton("🔊 Enable Alexa")
     else:
-        btn_voice = types.KeyboardButton("🔇 Mute Voice")
+        btn_voice = types.KeyboardButton("🔇 Mute Alexa")
 
     btn_start = types.KeyboardButton("🟢 Start Monitor")
     btn_stop = types.KeyboardButton("🔴 Stop Monitor")
@@ -112,19 +112,19 @@ def send_welcome(message):
         reply_markup=get_keyboard()
     )
 
-@bot.message_handler(func=lambda msg: msg.text in ["🔇 Mute Voice", "🔊 Enable Voice"])
+@bot.message_handler(func=lambda msg: msg.text in ["🔇 Mute Alexa", "🔊 Enable Alexa"])
 def handle_voice_toggle(message):
     if not is_authorized(message):
         return
     if os.path.exists(MUTE_FILE):
         os.remove(MUTE_FILE)
         log_msg = "Alexa voice notifications UNMUTED / ENABLED via Telegram."
-        reply = "🔊 Voice Monkey alert ENABLED."
+        reply = "🔊 Alexa alert ENABLED."
     else:
         with open(MUTE_FILE, "w") as f:
             f.write("disabled")
         log_msg = "Alexa voice notifications MUTED via Telegram (Water spray active)."
-        reply = "🔇 Voice Monkey alert MUTED (water spray will still fire)."
+        reply = "🔇 Alexa alert MUTED (water spray will still fire)."
 
     log_to_journal(log_msg)
     bot.send_message(message.chat.id, reply, reply_markup=get_keyboard())
@@ -163,7 +163,7 @@ def check_status(chat_id):
     temp_res = subprocess.run(["vcgencmd", "measure_temp"], capture_output=True, text=True)
     temp = temp_res.stdout.strip().replace("temp=", "") if temp_res.returncode == 0 else "Unknown"
 
-    text = f"*Service Status*: {status_icon}\n*Voice Monkey Alert*: {voice_status}\n*Pi Temperature*: {temp}"
+    text = f"*Service Status*: {status_icon}\n*Alexa Alert*: {voice_status}\n*Pi Temperature*: {temp}"
     bot.send_message(chat_id, text, parse_mode="Markdown", reply_markup=get_keyboard())
 
 if __name__ == "__main__":

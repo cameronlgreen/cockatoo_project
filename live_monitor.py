@@ -1,6 +1,7 @@
 import subprocess
 #!/usr/bin/env python3
 import os, sys, time, json, asyncio, threading
+os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp|stimeout;8000000|timeout;8000000")
 from datetime import datetime
 import cv2
 import numpy as np, requests, websockets
@@ -23,15 +24,18 @@ TELEGRAM_CHAT_ID = "7087305671"
 VM_TOKEN  = "7db97-fcb6c-b3baf-45713-910ce-9a234-0f-0d55d606-c50d-4921-a2f2-c524cc2d115b"
 VM_DEVICE = "bad-bird-kitchen-echo-pyowk"
 
-DETECTOR_MODEL_PATH = "yolov8n.pt"
-CLASSIFIER_MODEL_PATH = "runs/classify/bird_classifier_v3/weights/best.pt"
+DETECTOR_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/detect/feeder_detector_v1/weights/best.pt"
+CLASSIFIER_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/classify/bird_classifier_v6/weights/best.pt"
 
-SAFE_SPECIES = ["rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie"]
+SAFE_SPECIES = ["rosella", "king_parrot", "lorikeet", "kookaburra", "magpie", "empty"]
 TARGET_SPECIES = ["cockatoo", "galah", "pigeon"]
 
-TARGET_CONF_THRESHOLD = 0.65
+TARGET_CONF_THRESHOLD = 0.80
+MIN_SHARPNESS_VAR = 80.0
+SKIP_MULTI_BIRD_FRAMES = True
 SAFE_RUNNER_THRESHOLD = 0.15
 SAFE_LATCH_SECONDS = 3.5
+DRY_RUN = False  # Set False once verified on live camera
 
 TRIGGER_DIR = "/home/cameronlgreen/cockatoo_project/trigger_photos"
 os.makedirs(TRIGGER_DIR, exist_ok=True)
@@ -223,23 +227,111 @@ def trigger_tapo_siren(duration=2.5):
             print(f"[TAPO SIREN ERROR] {e}", flush=True)
 class RTSPStream:
     def __init__(self, url):
-        self.cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
-        self.frame = None
+        self.url = url
         self.lock = threading.Lock()
+        self.frame = None
+        self.cap = self._open_cap()
         threading.Thread(target=self._update, daemon=True).start()
 
+    def _open_cap(self):
+        cap = cv2.VideoCapture(self.url, cv2.CAP_FFMPEG)
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        return cap
+
+    def _reconnect(self):
+        try:
+            if self.cap is not None:
+                self.cap.release()
+        except Exception:
+            pass
+        time.sleep(1.0)
+        self.cap = self._open_cap()
+
     def _update(self):
+        fails = 0
         while True:
-            ret, f = self.cap.read()
+            try:
+                ret, f = self.cap.read()
+            except Exception:
+                ret, f = False, None
             if ret and f is not None:
+                fails = 0
                 with self.lock:
                     self.frame = f
             else:
-                time.sleep(0.04)
+                fails += 1
+                time.sleep(0.05)
+                if fails >= 3:
+                    print("[RTSP] Stream stalled; reopening capture...", flush=True)
+                    self._reconnect()
+                    fails = 0
 
     def read(self):
         with self.lock:
             return None if self.frame is None else self.frame.copy()
+
+def crop_sharpness_var(img):
+    if img is None or img.size == 0:
+        return 0.0
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+
+# --- KOOKABURRA & SAFE-BIRD VETO SAFEGUARD ---
+def _should_veto_target_for_safe_bird(res, top1_name, top1_conf, safe_species, target_species, min_target_conf=0.80, safe_runner_min=0.12):
+    if top1_name in safe_species:
+        return True, f"Primary is safe species {top1_name.upper()} ({top1_conf*100:.1f}%)"
+    if top1_name in target_species and top1_conf < min_target_conf:
+        return True, f"Target {top1_name.upper()} ({top1_conf*100:.1f}%) below {min_target_conf*100:.0f}% threshold"
+    probs = getattr(res, "probs", None)
+    if probs is not None and getattr(probs, "top5", None) is not None:
+        safe_total = 0.0
+        for idx in probs.top5:
+            lbl = str(res.names[int(idx)]).lower()
+            cf = float(probs.data[int(idx)])
+            if lbl in safe_species:
+                safe_total += cf
+                if lbl == "kookaburra" and cf >= 0.08:
+                    return True, f"Kookaburra presence detected ({cf*100:.1f}%)"
+        if safe_total >= safe_runner_min:
+            return True, f"Safe species probability sum ({safe_total*100:.1f}% >= {safe_runner_min*100:.0f}%)"
+    return False, ""
+
+
+MAX_ARM_SKIN_RATIO = 0.35
+MAX_BIRD_BOX_W = 350
+MAX_BIRD_BOX_H = 320
+
+def looks_like_human_arm(crop, roi_shape):
+    if crop is None or crop.size == 0:
+        return False
+    roi_h, roi_w = roi_shape[:2]
+    ch, cw = crop.shape[:2]
+    if (cw > roi_w * 0.42 or ch > roi_h * 0.55) and (max(cw, ch) >= 260):
+        return True
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+    h_c, s_c, v_c = cv2.split(hsv)
+    skin_mask = (((h_c <= 22) | (h_c >= 160)) & (s_c >= 25) & (s_c <= 165) & (v_c >= 90))
+    return float(np.mean(skin_mask)) >= MAX_ARM_SKIN_RATIO and (cw >= 140 or ch >= 140)
+
+def _should_veto_target_for_safe_bird(res, top1_name, top1_conf, safe_species, target_species, min_target_conf=0.80, safe_runner_min=0.12):
+    if top1_name in safe_species:
+        return True, f"Primary is safe species {top1_name.upper()} ({top1_conf*100:.1f}%)"
+    if top1_name in target_species and top1_conf < min_target_conf:
+        return True, f"Target {top1_name.upper()} ({top1_conf*100:.1f}%) below {min_target_conf*100:.0f}% threshold"
+    probs = getattr(res, "probs", None)
+    if probs is not None and getattr(probs, "top5", None) is not None:
+        safe_total = 0.0
+        for idx in probs.top5:
+            lbl = str(res.names[int(idx)]).lower()
+            cf = float(probs.data[int(idx)])
+            if lbl in safe_species:
+                safe_total += cf
+                if lbl == "kookaburra" and cf >= 0.08:
+                    return True, f"Kookaburra presence detected ({cf*100:.1f}%)"
+        if safe_total >= safe_runner_min:
+            return True, f"Safe species probability sum ({safe_total*100:.1f}% >= {safe_runner_min*100:.0f}%)"
+    return False, ""
 
 def main():
     detector = YOLO(DETECTOR_MODEL_PATH)
@@ -250,6 +342,10 @@ def main():
 
     last_trigger = 0.0
     last_safe_bird_time = 0.0
+    last_evening_safe_cap = 0.0
+    visit_active = False
+    visit_start_time = 0.0
+    logged_visit_state = None
     last_species_log = {}
     consecutive_target_hits = 0
     target_first_seen_time = None
@@ -283,19 +379,33 @@ def main():
         for box in det.boxes:
             lbl = detector.names[int(box.cls[0])]
             conf = float(box.conf[0])
-            if lbl == "bird" and conf >= 0.35:
+            if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= 0.25:
                 bx1, by1, bx2, by2 = map(int, box.xyxy[0])
                 bw, bh = bx2 - bx1, by2 - by1
-                if bw >= 70 and bh >= 70 and (max(bw, bh) / max(1, min(bw, bh))) <= 2.2:
+                if 45 <= bw <= MAX_BIRD_BOX_W and 45 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.2:
                     crop = feeder_roi[by1:by2, bx1:bx2]
                     if crop.size > 0:
-                        crops.append((crop, bw, bh))
+                        crops.append((crop, bw, bh, lbl, conf))
 
         if not crops:
+            if visit_active and (now - last_bird_seen_time) > 8.0:
+                dur = max(0.0, last_bird_seen_time - visit_start_time)
+                print(f"[{ts}] [DEPARTED] Feeder clear (visit duration: {dur:.1f}s).", flush=True)
+                visit_active = False
+                logged_visit_state = None
+                target_first_seen_time = None
             time.sleep(0.04)
             continue
 
-        if (now - last_bird_seen_time) > 3.0:
+        if SKIP_MULTI_BIRD_FRAMES and len(crops) > 1:
+            consecutive_target_hits = 0
+            time.sleep(0.04)
+            continue
+
+        if not visit_active:
+            visit_active = True
+            visit_start_time = now
+            logged_visit_state = None
             print(f"[{ts}] [ARRIVAL] Bird landed on feeder (box {crops[0][1]}x{crops[0][2]}px)", flush=True)
         last_bird_seen_time = now
 
@@ -303,7 +413,15 @@ def main():
         frame_has_safe = False
         safe_msg = ""
 
-        for b_crop, bw, bh in crops:
+        for b_crop, bw, bh, det_lbl, det_conf in crops:
+            if det_lbl in SAFE_SPECIES and det_conf >= 0.92:
+                frame_has_safe = True
+                safe_msg = f"Detector {det_lbl.upper()} ({det_conf*100:.1f}%)"
+                continue
+            if crop_sharpness_var(b_crop) < MIN_SHARPNESS_VAR:
+                continue
+            if looks_like_human_arm(b_crop, feeder_roi.shape):
+                continue
             res = classifier(b_crop, imgsz=224, verbose=False)[0]
             top1 = res.names[res.probs.top5[0]].lower()
             top1_c = float(res.probs.top1conf)
@@ -325,6 +443,12 @@ def main():
             green_mask = (h_ch >= 35) & (h_ch <= 85) & (s_ch >= 75) & (v_ch >= 45)
             has_vivid_red_or_green = (np.mean(bright_red_mask) > 0.14) or (np.mean(green_mask) > 0.10)
 
+            vivid_crimson_ratio = float(np.mean(bright_red_mask))
+            if top1 == "galah" and vivid_crimson_ratio > 0.16 and not kp_in_top5:
+                frame_has_safe = True
+                safe_msg = f"Red-Plumage Guard blocked GALAH ({top1_c*100:.1f}%, red={vivid_crimson_ratio*100:.1f}%) - Likely Rosella"
+                continue
+
             if top1 == "galah" and top1_c < 0.95 and (kp_in_top5 or has_vivid_red_or_green):
                 frame_has_safe = True
                 safe_msg = f"Color/Top5 Guard blocked false GALAH ({top1_c*100:.1f}%) - Likely King Parrot"
@@ -341,47 +465,68 @@ def main():
             if top1 in SAFE_SPECIES and (top1 != "rosella" or top1_c >= 0.78):
                 frame_has_safe = True
                 safe_msg = f"Primary is {top1.upper()} ({top1_c*100:.1f}%)"
-            elif top2 in SAFE_SPECIES and top2_c >= SAFE_RUNNER_THRESHOLD and top1 not in TARGET_SPECIES:
+            elif top2 in SAFE_SPECIES and (top2_c >= SAFE_RUNNER_THRESHOLD or (top1 in TARGET_SPECIES and top2_c >= 0.12)):
                 frame_has_safe = True
                 safe_msg = f"Runner-up is {top2.upper()} ({top2_c*100:.1f}%)"
 
             candidates.append({"name": top1, "conf": top1_c, "dims": (bw, bh)})
 
         if len(candidates) > 0:
-            last_bird_seen_time = now
             if target_first_seen_time is None:
                 target_first_seen_time = now
-        elif (now - last_bird_seen_time) > 2.0:
+        elif target_first_seen_time is not None and (now - target_first_seen_time) > 15.0:
             target_first_seen_time = None
 
+        best_c = max(candidates, key=lambda c: c["conf"]) if candidates else None
         if frame_has_safe:
             last_safe_bird_time = now
             consecutive_target_hits = 0
-            print(f"[{ts}] [SAFE BIRD VETO] {safe_msg} - Suppressed.", flush=True)
+            state_key = f"SAFE:{safe_msg.split('(')[0].strip()}"
+            if logged_visit_state != state_key:
+                logged_visit_state = state_key
+                print(f"[{ts}] [IDENTIFIED] {safe_msg} -> SAFE BIRD, suppressing spray.", flush=True)
+            if (now_dt.hour, now_dt.minute) >= (17, 30) and any(k in safe_msg.upper() for k in ("ROSELLA", "MAGPIE")):
+                if (now - last_evening_safe_cap) >= 30.0:
+                    last_evening_safe_cap = now
+                    os.makedirs("/home/cameronlgreen/cockatoo_project/review_captures", exist_ok=True)
+                    guessed = "rosella" if "ROSELLA" in safe_msg.upper() else "magpie"
+                    cap_path = os.path.join("/home/cameronlgreen/cockatoo_project/review_captures", f"eval_{now_dt.strftime('%Y%m%d_%H%M%S')}_{guessed}_0.jpg")
+                    cv2.imwrite(cap_path, feeder_roi)
             time.sleep(0.1)
             continue
 
         if (now - last_safe_bird_time) < SAFE_LATCH_SECONDS:
-            print(f"[{ts}] [SAFE BIRD VETO] Latch active ({now - last_safe_bird_time:.1f}s) - Suppressed.", flush=True)
             time.sleep(0.1)
             continue
 
         target = None
         for cand in candidates:
-            req_conf = 0.65 if cand["name"] == "cockatoo" else 0.85
+            req_conf = 0.75 if cand["name"] == "cockatoo" else 0.85
             if cand["name"] in TARGET_SPECIES and cand["conf"] >= req_conf:
                 target = cand
                 break
 
         if not target:
             consecutive_target_hits = 0
+            if best_c:
+                state_key = f"HOLD:{best_c['name']}"
+                if logged_visit_state != state_key:
+                    logged_visit_state = state_key
+                    print(f"[{ts}] [IDENTIFIED] {best_c['name'].upper()} ({best_c['conf']*100:.1f}%) -> Below target threshold / non-target, holding.", flush=True)
 
         if target:
             consecutive_target_hits += 1
-            if consecutive_target_hits < 2:
+            if consecutive_target_hits < 3:
                 time.sleep(0.04)
                 continue
             if (now - last_trigger) > COOLDOWN_SECONDS:
+                sp_tmp, cf_tmp = target["name"], target["conf"]
+                logged_visit_state = f"TARGET:{sp_tmp}"
+                if DRY_RUN:
+                    last_trigger = time.time()
+                    consecutive_target_hits = 0
+                    print(f"[{ts}] [IDENTIFIED] TARGET {sp_tmp.upper()} ({cf_tmp*100:.1f}%) -> WOULD SPRAY (DRY_RUN=True).", flush=True)
+                    continue
                 bhyve.trigger_spray(duration=BURST_SECONDS)
                 last_trigger = time.time()
                 consecutive_target_hits = 0
@@ -400,7 +545,7 @@ def main():
             else:
                 elapsed_since_spray = now - last_trigger
                 remaining = COOLDOWN_SECONDS - elapsed_since_spray
-                print(f"[{ts}] [SUSTAINED PRESENCE] Target lingering on tray ({remaining:.1f}s until next burst).", flush=True)
+                pass
                 if elapsed_since_spray > (BURST_SECONDS + 4.0) and not interim_audio_fired:
                     interim_audio_fired = True
                     print(f"[{ts}] [HARASSMENT] Bird stayed post-spray -> firing Tapo camera siren...", flush=True)

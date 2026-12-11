@@ -1,0 +1,5 @@
+path: /home/cameronlgreen/cockatoo_project/detector_dataset/yolo_split
+train: images/train
+val: images/val
+nc: 6
+names: ['cockatoo', 'galah', 'pigeon', 'rosella', 'king_parrot', 'lorikeet']
