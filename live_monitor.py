@@ -379,7 +379,7 @@ def main():
         for box in det.boxes:
             lbl = detector.names[int(box.cls[0])]
             conf = float(box.conf[0])
-            if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= 0.25:
+            if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= 0.18:
                 bx1, by1, bx2, by2 = map(int, box.xyxy[0])
                 bw, bh = bx2 - bx1, by2 - by1
                 if 45 <= bw <= MAX_BIRD_BOX_W and 45 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.2:
@@ -505,6 +505,10 @@ def main():
             if cand["name"] in TARGET_SPECIES and cand["conf"] >= req_conf:
                 target = cand
                 break
+        if not target and len(candidates) == 1:
+            c0 = candidates[0]
+            if c0["name"] in ("cockatoo", "magpie") and top2 in ("cockatoo", "magpie") and (c0["conf"] + top2_c) >= 0.85:
+                target = {"name": "magpie" if "magpie" in (c0["name"], top2) else c0["name"], "conf": c0["conf"] + top2_c, "dims": c0["dims"]}
 
         if not target:
             consecutive_target_hits = 0
