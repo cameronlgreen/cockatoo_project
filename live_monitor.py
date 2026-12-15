@@ -25,7 +25,7 @@ VM_TOKEN  = "7db97-fcb6c-b3baf-45713-910ce-9a234-0f-0d55d606-c50d-4921-a2f2-c524
 VM_DEVICE = "bad-bird-kitchen-echo-pyowk"
 
 DETECTOR_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/detect/feeder_detector_v1/weights/best.pt"
-CLASSIFIER_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/classify/bird_classifier_v6/weights/best.pt"
+CLASSIFIER_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/classify/bird_classifier_v8/weights/best.pt"
 
 SAFE_SPECIES = ["rosella", "king_parrot", "lorikeet", "kookaburra", "magpie", "empty"]
 TARGET_SPECIES = ["cockatoo", "galah", "pigeon"]
@@ -369,7 +369,7 @@ def main():
         ts = datetime.now().strftime("%H:%M:%S")
 
         h, w = frame.shape[:2]
-        feeder_roi = frame[int(h*0.15):int(h*1.00), int(w*0.00):int(w*1.00)]
+        feeder_roi = frame[int(h*0.15):int(h*0.72), int(w*0.00):int(w*1.00)]
         if feeder_roi.size == 0:
             time.sleep(0.05)
             continue
