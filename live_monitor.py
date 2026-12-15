@@ -27,8 +27,8 @@ VM_DEVICE = "bad-bird-kitchen-echo-pyowk"
 DETECTOR_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/detect/feeder_detector_v1/weights/best.pt"
 CLASSIFIER_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/classify/bird_classifier_v8/weights/best.pt"
 
-SAFE_SPECIES = ["rosella", "king_parrot", "lorikeet", "kookaburra", "magpie", "empty"]
-TARGET_SPECIES = ["cockatoo", "galah", "pigeon"]
+SAFE_SPECIES = ["rosella", "king_parrot", "lorikeet", "kookaburra", "empty"]
+TARGET_SPECIES = ["cockatoo", "galah", "pigeon", "magpie"]
 
 TARGET_CONF_THRESHOLD = 0.80
 MIN_SHARPNESS_VAR = 80.0
