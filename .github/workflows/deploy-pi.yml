@@ -1,0 +1,28 @@
+name: Deploy Approved Changes to Pi
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - name: Pull latest approved code
+        working-directory: /home/cameronlgreen/cockatoo_project
+        run: |
+          cp -p live_monitor.py "live_monitor.py.bak_gh_$(date +%Y%m%d_%H%M%S)"
+          git fetch origin master
+          git reset --hard origin/master
+
+      - name: Syntax check Python scripts
+        working-directory: /home/cameronlgreen/cockatoo_project
+        run: |
+          /home/cameronlgreen/cockatoo_project/myenv/bin/python3 -m py_compile live_monitor.py bot_control.py
+
+      - name: Restart monitor service and verify
+        run: |
+          sudo systemctl restart cockatoo_monitor.service
+          sleep 2
+          systemctl is-active cockatoo_monitor.service
