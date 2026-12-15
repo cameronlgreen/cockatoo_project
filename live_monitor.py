@@ -485,11 +485,11 @@ def main():
             if logged_visit_state != state_key:
                 logged_visit_state = state_key
                 print(f"[{ts}] [IDENTIFIED] {safe_msg} -> SAFE BIRD, suppressing spray.", flush=True)
-            if (now_dt.hour, now_dt.minute) >= (17, 30) and any(k in safe_msg.upper() for k in ("ROSELLA", "MAGPIE")):
+            if (now_dt.hour, now_dt.minute) >= (17, 30) and any(k in safe_msg.upper() for k in ("ROSELLA",)):
                 if (now - last_evening_safe_cap) >= 30.0:
                     last_evening_safe_cap = now
                     os.makedirs("/home/cameronlgreen/cockatoo_project/review_captures", exist_ok=True)
-                    guessed = "rosella" if "ROSELLA" in safe_msg.upper() else "magpie"
+                    guessed = "rosella"
                     cap_path = os.path.join("/home/cameronlgreen/cockatoo_project/review_captures", f"eval_{now_dt.strftime('%Y%m%d_%H%M%S')}_{guessed}_0.jpg")
                     cv2.imwrite(cap_path, feeder_roi)
             time.sleep(0.1)

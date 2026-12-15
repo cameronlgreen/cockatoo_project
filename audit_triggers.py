@@ -52,7 +52,7 @@ for f in files:
     green = cv2.inRange(hsv, (35, 90, 60), (85, 255, 255))
     vivid_pct = ((np.count_nonzero(red1 | red2) + np.count_nonzero(green)) / max(1, crop.shape[0] * crop.shape[1])) * 100
 
-    safe_in_top3 = any(lbl in ("king_parrot", "rosella", "lorikeet", "magpie", "miner") and pct >= 10.0 for lbl, pct in top3)
+    safe_in_top3 = any(lbl in ("king_parrot", "rosella", "lorikeet", "miner") and pct >= 10.0 for lbl, pct in top3)
     is_suspect = (
         std_val < 20.0
         or top1_lbl not in ("cockatoo", "galah", "pigeon")

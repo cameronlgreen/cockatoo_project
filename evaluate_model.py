@@ -1,8 +1,8 @@
 import sys, os, glob, time
 from ultralytics import YOLO
 
-SAFE_SPECIES = {"rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "miner"}
-TARGET_SPECIES = {"cockatoo", "galah", "pigeon"}
+SAFE_SPECIES = {"rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "miner"}
+TARGET_SPECIES = {"cockatoo", "galah", "pigeon", "magpie"}
 SAFE_RUNNER_THRESHOLD = 0.15
 TARGET_CONF_THRESHOLD = 0.75
 
