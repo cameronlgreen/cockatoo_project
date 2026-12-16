@@ -335,6 +335,7 @@ def _should_veto_target_for_safe_bird(res, top1_name, top1_conf, safe_species, t
 
 def main():
     detector = YOLO(DETECTOR_MODEL_PATH)
+    fallback_detector = YOLO("/home/cameronlgreen/cockatoo_project/yolov8n.pt")
     classifier = YOLO(CLASSIFIER_MODEL_PATH)
     stream = RTSPStream(RTSP_URL)
     time.sleep(2.0)
@@ -386,6 +387,19 @@ def main():
                     crop = feeder_roi[by1:by2, bx1:bx2]
                     if crop.size > 0:
                         crops.append((crop, bw, bh, lbl, conf))
+
+        if not crops:
+            fb_det = fallback_detector(feeder_roi, imgsz=640, verbose=False)[0]
+            for box in fb_det.boxes:
+                lbl = fallback_detector.names[int(box.cls[0])]
+                conf = float(box.conf[0])
+                if lbl == "bird" and conf >= 0.25:
+                    bx1, by1, bx2, by2 = map(int, box.xyxy[0])
+                    bw, bh = bx2 - bx1, by2 - by1
+                    if 45 <= bw <= MAX_BIRD_BOX_W and 45 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.4:
+                        crop = feeder_roi[by1:by2, bx1:bx2]
+                        if crop.size > 0:
+                            crops.append((crop, bw, bh, "bird", conf))
 
         if not crops:
             if visit_active and (now - last_bird_seen_time) > 8.0:
