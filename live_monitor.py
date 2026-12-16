@@ -479,7 +479,7 @@ def main():
             if top1 in SAFE_SPECIES and (top1 != "rosella" or top1_c >= 0.78):
                 frame_has_safe = True
                 safe_msg = f"Primary is {top1.upper()} ({top1_c*100:.1f}%)"
-            elif top2 in SAFE_SPECIES and (top2_c >= SAFE_RUNNER_THRESHOLD or (top1 in TARGET_SPECIES and top2_c >= 0.12)):
+            elif top2 in SAFE_SPECIES and (top2_c >= SAFE_RUNNER_THRESHOLD or (top1 in TARGET_SPECIES and top2_c >= 0.28)):
                 frame_has_safe = True
                 safe_msg = f"Runner-up is {top2.upper()} ({top2_c*100:.1f}%)"
 
