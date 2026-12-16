@@ -375,7 +375,7 @@ def main():
             time.sleep(0.05)
             continue
 
-        det = detector(feeder_roi, imgsz=320, verbose=False)[0]
+        det = detector(feeder_roi, imgsz=640, verbose=False)[0]
         crops = []
         for box in det.boxes:
             lbl = detector.names[int(box.cls[0])]
