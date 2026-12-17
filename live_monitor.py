@@ -383,7 +383,7 @@ def main():
             if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= 0.18:
                 bx1, by1, bx2, by2 = map(int, box.xyxy[0])
                 bw, bh = bx2 - bx1, by2 - by1
-                if 45 <= bw <= MAX_BIRD_BOX_W and 45 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.2:
+                if 60 <= bw <= MAX_BIRD_BOX_W and 55 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.2:
                     crop = feeder_roi[by1:by2, bx1:bx2]
                     if crop.size > 0:
                         crops.append((crop, bw, bh, lbl, conf))
@@ -396,7 +396,7 @@ def main():
                 if lbl == "bird" and conf >= 0.25:
                     bx1, by1, bx2, by2 = map(int, box.xyxy[0])
                     bw, bh = bx2 - bx1, by2 - by1
-                    if 45 <= bw <= MAX_BIRD_BOX_W and 45 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.4:
+                    if 60 <= bw <= MAX_BIRD_BOX_W and 55 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.4:
                         crop = feeder_roi[by1:by2, bx1:bx2]
                         if crop.size > 0:
                             crops.append((crop, bw, bh, "bird", conf))
@@ -479,7 +479,7 @@ def main():
             if top1 in SAFE_SPECIES and (top1 != "rosella" or top1_c >= 0.78):
                 frame_has_safe = True
                 safe_msg = f"Primary is {top1.upper()} ({top1_c*100:.1f}%)"
-            elif top2 in SAFE_SPECIES and (top2_c >= SAFE_RUNNER_THRESHOLD or (top1 in TARGET_SPECIES and top2_c >= 0.28)):
+            elif top2 in SAFE_SPECIES and (top2_c >= SAFE_RUNNER_THRESHOLD or (top1 in TARGET_SPECIES and top2_c >= 0.12)):
                 frame_has_safe = True
                 safe_msg = f"Runner-up is {top2.upper()} ({top2_c*100:.1f}%)"
 
