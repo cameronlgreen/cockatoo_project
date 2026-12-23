@@ -24,7 +24,7 @@ TELEGRAM_CHAT_ID = "7087305671"
 VM_TOKEN  = "7db97-fcb6c-b3baf-45713-910ce-9a234-0f-0d55d606-c50d-4921-a2f2-c524cc2d115b"
 VM_DEVICE = "bad-bird-kitchen-echo-pyowk"
 
-DETECTOR_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/detect/feeder_detector_v1/weights/best.pt"
+DETECTOR_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/detect/feeder_detector_v2/weights/best.pt"
 CLASSIFIER_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/classify/bird_classifier_v9/weights/best.pt"
 
 SAFE_SPECIES = ["rosella", "king_parrot", "lorikeet", "kookaburra", "empty"]
