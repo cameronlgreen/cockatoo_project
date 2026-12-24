@@ -516,7 +516,7 @@ def main():
         target = None
         for cand in candidates:
             req_conf = 0.75 if cand["name"] == "cockatoo" else 0.85
-            if cand["name"] == "galah" and max(cand["dims"]) < 135:
+            if cand["name"] == "galah" and max(cand["dims"]) < 105:
                 continue
             if cand["name"] in TARGET_SPECIES and cand["conf"] >= req_conf:
                 target = cand
