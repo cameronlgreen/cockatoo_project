@@ -332,9 +332,9 @@ def main():
 
     while True:
         now_dt = datetime.now()
-        # Sleep mode outside 06:00 to 20:30 (8:30 PM)
-        if now_dt.hour < 6 or (now_dt.hour, now_dt.minute) >= (20, 30):
-            print(f"[{now_dt.strftime('%H:%M:%S')}] [NIGHT MODE] Outside active hours (06:00-20:30). Sleeping 60s...", flush=True)
+        # Sleep mode outside 05:30 to 20:30 (8:30 PM)
+        if (now_dt.hour, now_dt.minute) < (5, 30) or (now_dt.hour, now_dt.minute) >= (20, 30):
+            print(f"[{now_dt.strftime('%H:%M:%S')}] [NIGHT MODE] Outside active hours (05:30-20:30). Sleeping 60s...", flush=True)
             time.sleep(60)
             continue
 
