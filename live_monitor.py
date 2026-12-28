@@ -345,6 +345,8 @@ def main():
     last_evening_safe_cap = 0.0
     visit_active = False
     visit_start_time = 0.0
+    visit_safe_locked = False
+    POST_ARRIVAL_SETTLE_SECONDS = 0.8
     logged_visit_state = None
     last_species_log = {}
     consecutive_target_hits = 0
@@ -392,6 +394,7 @@ def main():
                 dur = max(0.0, last_bird_seen_time - visit_start_time)
                 print(f"[{ts}] [DEPARTED] Feeder clear (visit duration: {dur:.1f}s).", flush=True)
                 visit_active = False
+                visit_safe_locked = False
                 logged_visit_state = None
                 target_first_seen_time = None
             time.sleep(0.04)
@@ -405,6 +408,7 @@ def main():
         if not visit_active:
             visit_active = True
             visit_start_time = now
+            visit_safe_locked = False
             logged_visit_state = None
             print(f"[{ts}] [ARRIVAL] Bird landed on feeder (box {crops[0][1]}x{crops[0][2]}px)", flush=True)
         last_bird_seen_time = now
@@ -480,6 +484,7 @@ def main():
         best_c = max(candidates, key=lambda c: c["conf"]) if candidates else None
         if frame_has_safe:
             last_safe_bird_time = now
+            visit_safe_locked = True
             consecutive_target_hits = 0
             state_key = f"SAFE:{safe_msg.split('(')[0].strip()}"
             if logged_visit_state != state_key:
@@ -495,8 +500,12 @@ def main():
             time.sleep(0.1)
             continue
 
-        if (now - last_safe_bird_time) < SAFE_LATCH_SECONDS:
+        if visit_safe_locked or (now - last_safe_bird_time) < SAFE_LATCH_SECONDS:
             time.sleep(0.1)
+            continue
+
+        if (now - visit_start_time) < POST_ARRIVAL_SETTLE_SECONDS:
+            time.sleep(0.05)
             continue
 
         target = None
