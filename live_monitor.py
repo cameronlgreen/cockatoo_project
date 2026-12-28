@@ -278,6 +278,10 @@ def crop_sharpness_var(img):
 
 
 # --- KOOKABURRA & SAFE-BIRD VETO SAFEGUARD ---
+MAX_ARM_SKIN_RATIO = 0.35
+MAX_BIRD_BOX_W = 350
+MAX_BIRD_BOX_H = 320
+
 def looks_like_human_arm(crop, roi_shape):
     if crop is None or crop.size == 0:
         return False
