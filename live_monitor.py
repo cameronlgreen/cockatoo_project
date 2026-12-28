@@ -24,7 +24,7 @@ TELEGRAM_CHAT_ID = "7087305671"
 VM_TOKEN  = "7db97-fcb6c-b3baf-45713-910ce-9a234-0f-0d55d606-c50d-4921-a2f2-c524cc2d115b"
 VM_DEVICE = "bad-bird-kitchen-echo-pyowk"
 
-DETECTOR_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/detect/feeder_detector_v2/weights/best.pt"
+DETECTOR_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/detect/feeder_detector_v4/weights/best.pt"
 CLASSIFIER_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/classify/bird_classifier_v9/weights/best.pt"
 
 SAFE_SPECIES = ["rosella", "king_parrot", "lorikeet", "kookaburra", "empty"]
@@ -335,7 +335,6 @@ def _should_veto_target_for_safe_bird(res, top1_name, top1_conf, safe_species, t
 
 def main():
     detector = YOLO(DETECTOR_MODEL_PATH)
-    fallback_detector = YOLO("/home/cameronlgreen/cockatoo_project/yolov8n.pt")
     classifier = YOLO(CLASSIFIER_MODEL_PATH)
     stream = RTSPStream(RTSP_URL)
     time.sleep(2.0)
@@ -387,19 +386,6 @@ def main():
                     crop = feeder_roi[by1:by2, bx1:bx2]
                     if crop.size > 0:
                         crops.append((crop, bw, bh, lbl, conf))
-
-        if not crops:
-            fb_det = fallback_detector(feeder_roi, imgsz=640, verbose=False)[0]
-            for box in fb_det.boxes:
-                lbl = fallback_detector.names[int(box.cls[0])]
-                conf = float(box.conf[0])
-                if lbl == "bird" and conf >= 0.25:
-                    bx1, by1, bx2, by2 = map(int, box.xyxy[0])
-                    bw, bh = bx2 - bx1, by2 - by1
-                    if 60 <= bw <= MAX_BIRD_BOX_W and 55 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.4:
-                        crop = feeder_roi[by1:by2, bx1:bx2]
-                        if crop.size > 0:
-                            crops.append((crop, bw, bh, "bird", conf))
 
         if not crops:
             if visit_active and (now - last_bird_seen_time) > 8.0:
@@ -515,7 +501,7 @@ def main():
 
         target = None
         for cand in candidates:
-            req_conf = 0.75 if cand["name"] == "cockatoo" else 0.85
+            req_conf = 0.75 if cand["name"] == "cockatoo" else (0.95 if cand["name"] == "magpie" else 0.85)
             if cand["name"] == "galah" and max(cand["dims"]) < 105:
                 continue
             if cand["name"] in TARGET_SPECIES and cand["conf"] >= req_conf:
