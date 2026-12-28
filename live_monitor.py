@@ -278,30 +278,6 @@ def crop_sharpness_var(img):
 
 
 # --- KOOKABURRA & SAFE-BIRD VETO SAFEGUARD ---
-def _should_veto_target_for_safe_bird(res, top1_name, top1_conf, safe_species, target_species, min_target_conf=0.80, safe_runner_min=0.12):
-    if top1_name in safe_species:
-        return True, f"Primary is safe species {top1_name.upper()} ({top1_conf*100:.1f}%)"
-    if top1_name in target_species and top1_conf < min_target_conf:
-        return True, f"Target {top1_name.upper()} ({top1_conf*100:.1f}%) below {min_target_conf*100:.0f}% threshold"
-    probs = getattr(res, "probs", None)
-    if probs is not None and getattr(probs, "top5", None) is not None:
-        safe_total = 0.0
-        for idx in probs.top5:
-            lbl = str(res.names[int(idx)]).lower()
-            cf = float(probs.data[int(idx)])
-            if lbl in safe_species:
-                safe_total += cf
-                if lbl == "kookaburra" and cf >= 0.08:
-                    return True, f"Kookaburra presence detected ({cf*100:.1f}%)"
-        if safe_total >= safe_runner_min:
-            return True, f"Safe species probability sum ({safe_total*100:.1f}% >= {safe_runner_min*100:.0f}%)"
-    return False, ""
-
-
-MAX_ARM_SKIN_RATIO = 0.35
-MAX_BIRD_BOX_W = 350
-MAX_BIRD_BOX_H = 320
-
 def looks_like_human_arm(crop, roi_shape):
     if crop is None or crop.size == 0:
         return False
