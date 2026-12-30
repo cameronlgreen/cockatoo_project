@@ -28,7 +28,7 @@ DETECTOR_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/detect/feeder_d
 CLASSIFIER_MODEL_PATH = "/home/cameronlgreen/cockatoo_project/runs/classify/bird_classifier_v9/weights/best.pt"
 
 SAFE_SPECIES = ["rosella", "king_parrot", "lorikeet", "kookaburra", "empty"]
-TARGET_SPECIES = ["cockatoo", "galah", "pigeon", "magpie"]
+TARGET_SPECIES = ["cockatoo", "galah", "pigeon", "magpie", "miner"]
 
 TARGET_CONF_THRESHOLD = 0.80
 MIN_SHARPNESS_VAR = 80.0
