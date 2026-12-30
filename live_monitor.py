@@ -351,7 +351,7 @@ def main():
         ts = datetime.now().strftime("%H:%M:%S")
 
         h, w = frame.shape[:2]
-        feeder_roi = frame[int(h*0.15):int(h*0.72), int(w*0.00):int(w*1.00)]
+        feeder_roi = frame[int(h*0.25):int(h*0.72), int(w*0.33):int(w*0.67)]
         if feeder_roi.size == 0:
             time.sleep(0.05)
             continue
@@ -361,7 +361,7 @@ def main():
         for box in det.boxes:
             lbl = detector.names[int(box.cls[0])]
             conf = float(box.conf[0])
-            if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= 0.18:
+            if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= 0.35:
                 bx1, by1, bx2, by2 = map(int, box.xyxy[0])
                 bw, bh = bx2 - bx1, by2 - by1
                 if 60 <= bw <= MAX_BIRD_BOX_W and 55 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.2:
@@ -372,7 +372,7 @@ def main():
         if not crops:
             if visit_active and (now - last_bird_seen_time) > 8.0:
                 dur = max(0.0, last_bird_seen_time - visit_start_time)
-                print(f"[{ts}] [DEPARTED] Feeder clear (visit duration: {dur:.1f}s).", flush=True)
+                print(f"[{ts}] [STAGE 1: DETECTOR] Feeder clear (visit duration: {dur:.1f}s).", flush=True)
                 visit_active = False
                 visit_safe_locked = False
                 logged_visit_state = None
@@ -390,7 +390,7 @@ def main():
             visit_start_time = now
             visit_safe_locked = False
             logged_visit_state = None
-            print(f"[{ts}] [ARRIVAL] Bird landed on feeder (box {crops[0][1]}x{crops[0][2]}px)", flush=True)
+            print(f"[{ts}] [STAGE 1: DETECTOR] Bird arrived on feeder (box {crops[0][1]}x{crops[0][2]}px)", flush=True)
         last_bird_seen_time = now
 
         candidates = []
@@ -469,7 +469,7 @@ def main():
             state_key = f"SAFE:{safe_msg.split('(')[0].strip()}"
             if logged_visit_state != state_key:
                 logged_visit_state = state_key
-                print(f"[{ts}] [IDENTIFIED] {safe_msg} -> SAFE BIRD, suppressing spray.", flush=True)
+                print(f"[{ts}] [STAGE 2: CLASSIFIER] {safe_msg} -> SAFE BIRD, suppressing spray.", flush=True)
             if (now_dt.hour, now_dt.minute) >= (17, 30) and any(k in safe_msg.upper() for k in ("ROSELLA",)):
                 if (now - last_evening_safe_cap) >= 30.0:
                     last_evening_safe_cap = now
@@ -490,7 +490,7 @@ def main():
 
         target = None
         for cand in candidates:
-            req_conf = 0.75 if cand["name"] == "cockatoo" else (0.95 if cand["name"] == "magpie" else 0.85)
+            req_conf = 0.75 if cand["name"] == "cockatoo" else (0.95 if cand["name"] == "magpie" else (0.80 if cand["name"] == "galah" else 0.85))
             if cand["name"] == "galah" and max(cand["dims"]) < 105:
                 continue
             if cand["name"] in TARGET_SPECIES and cand["conf"] >= req_conf:
@@ -507,11 +507,12 @@ def main():
                 state_key = f"HOLD:{best_c['name']}"
                 if logged_visit_state != state_key:
                     logged_visit_state = state_key
-                    print(f"[{ts}] [IDENTIFIED] {best_c['name'].upper()} ({best_c['conf']*100:.1f}%) -> Below target threshold / non-target, holding.", flush=True)
+                    print(f"[{ts}] [STAGE 2: CLASSIFIER] {best_c['name'].upper()} ({best_c['conf']*100:.1f}%) -> Below target threshold / non-target, holding.", flush=True)
 
         if target:
             consecutive_target_hits += 1
-            if consecutive_target_hits < 3:
+            galah_fast_track = (target["name"] == "galah" and target["conf"] >= 0.95)
+            if not galah_fast_track and consecutive_target_hits < 3:
                 time.sleep(0.04)
                 continue
             if (now - last_trigger) > COOLDOWN_SECONDS:
@@ -520,7 +521,7 @@ def main():
                 if DRY_RUN:
                     last_trigger = time.time()
                     consecutive_target_hits = 0
-                    print(f"[{ts}] [IDENTIFIED] TARGET {sp_tmp.upper()} ({cf_tmp*100:.1f}%) -> WOULD SPRAY (DRY_RUN=True).", flush=True)
+                    print(f"[{ts}] [STAGE 2: CLASSIFIER] TARGET {sp_tmp.upper()} ({cf_tmp*100:.1f}%) -> WOULD SPRAY (DRY_RUN=True).", flush=True)
                     continue
                 bhyve.trigger_spray(duration=BURST_SECONDS)
                 last_trigger = time.time()
@@ -528,7 +529,7 @@ def main():
                 sp, cf = target["name"], target["conf"]
                 reaction_time = (now - target_first_seen_time) if target_first_seen_time else 0.0
                 print(f"[{ts}] [BENCHMARK] Elapsed arrival-to-spray: {reaction_time:.2f}s", flush=True)
-                print(f"[{ts}] [ALERT] TARGET: {sp.upper()} ({cf*100:.1f}%)! SPRAYING...", flush=True)
+                print(f"[{ts}] [STAGE 2: CLASSIFIER] ALERT TARGET: {sp.upper()} ({cf*100:.1f}%)! SPRAYING...", flush=True)
                 target_first_seen_time = None
                 interim_audio_fired = False
                 hit_path = os.path.join(TRIGGER_DIR, f"hit_{datetime.now().strftime('%d%b_%H-%M-%S')}_{sp}.jpg")
