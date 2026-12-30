@@ -35,7 +35,7 @@ def get_keyboard():
 
     markup.row(btn_status, btn_voice)
     markup.row(btn_start, btn_stop)
-    markup.row(btn_test)
+    markup.row(btn_test, btn_snap)
     return markup
 
 def is_authorized(message):
