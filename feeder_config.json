@@ -1,0 +1,10 @@
+{
+  "rtsp_url": "rtsp://cockatoo:cockatoo1234@192.168.1.147:554/stream2",
+  "feeder_roi": {
+    "y1": 0.25,
+    "y2": 0.72,
+    "x1": 0.33,
+    "x2": 0.67
+  },
+  "detector_conf_min": 0.35
+}

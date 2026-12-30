@@ -1,3 +1,8 @@
+import json as _json
+with open("/home/cameronlgreen/cockatoo_project/feeder_config.json", "r", encoding="utf-8") as _f:
+    _FCFG = _json.load(_f)
+_ROI = _FCFG["feeder_roi"]
+
 import subprocess
 #!/usr/bin/env python3
 import os, sys, time, json, asyncio, threading
@@ -351,7 +356,7 @@ def main():
         ts = datetime.now().strftime("%H:%M:%S")
 
         h, w = frame.shape[:2]
-        feeder_roi = frame[int(h*0.25):int(h*0.72), int(w*0.33):int(w*0.67)]
+        feeder_roi = frame[int(h*_ROI["y1"]):int(h*_ROI["y2"]), int(w*_ROI["x1"]):int(w*_ROI["x2"])]
         if feeder_roi.size == 0:
             time.sleep(0.05)
             continue
