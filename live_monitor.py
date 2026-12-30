@@ -207,7 +207,7 @@ def display_on_desktop(img_path):
                 "import cv2; "
                 f"img = cv2.imread({img_path!r}); "
                 "cv2.namedWindow('Cockatoo Alert', cv2.WINDOW_NORMAL); "
-                "cv2.resizeWindow('Cockatoo Alert', 800, 600); "
+                "cv2.resizeWindow('Cockatoo Alert', 400, 300); "
                 "cv2.imshow('Cockatoo Alert', img); "
                 "cv2.waitKey(0)"
             )
