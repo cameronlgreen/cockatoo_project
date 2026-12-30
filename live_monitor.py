@@ -37,7 +37,7 @@ TARGET_SPECIES = ["cockatoo", "galah", "pigeon", "magpie", "miner"]
 
 TARGET_CONF_THRESHOLD = 0.80
 MIN_SHARPNESS_VAR = 80.0
-SKIP_MULTI_BIRD_FRAMES = True
+SKIP_MULTI_BIRD_FRAMES = False
 SAFE_RUNNER_THRESHOLD = 0.15
 SAFE_LATCH_SECONDS = 3.5
 DRY_RUN = False  # Set False once verified on live camera
