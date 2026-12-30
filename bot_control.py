@@ -31,6 +31,7 @@ def get_keyboard():
     btn_start = types.KeyboardButton("🟢 Start Monitor")
     btn_stop = types.KeyboardButton("🔴 Stop Monitor")
     btn_test = types.KeyboardButton("🧪 Test Alert")
+    btn_snap = types.KeyboardButton("📸 Take Snapshot")
 
     markup.row(btn_status, btn_voice)
     markup.row(btn_start, btn_stop)
@@ -39,6 +40,30 @@ def get_keyboard():
 
 def is_authorized(message):
     return message.from_user.id == AUTHORIZED_USER_ID
+
+
+@bot.message_handler(func=lambda message: message.text == "📸 Take Snapshot")
+def handle_snapshot(message):
+    if not is_authorized(message):
+        return
+    try:
+        import os
+        os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+        cap = cv2.VideoCapture("rtsp://cockatoo:cockatoo1234@192.168.1.147:554/stream2", cv2.CAP_FFMPEG)
+        ret, frame = False, None
+        for _ in range(5):
+            ret, frame = cap.read()
+        cap.release()
+        if not ret or frame is None:
+            bot.reply_to(message, "⚠️ Could not grab frame from camera.")
+            return
+        os.makedirs("manual_snaps", exist_ok=True)
+        out_path = f"manual_snaps/snap_{datetime.now().strftime('%d%b_%H-%M-%S')}.jpg"
+        cv2.imwrite(out_path, frame)
+        with open(out_path, "rb") as f:
+            bot.send_photo(message.chat.id, f, caption=f"📸 {out_path}", reply_markup=get_keyboard())
+    except Exception as e:
+        bot.reply_to(message, f"⚠️ Snapshot error: {e}")
 
 @bot.message_handler(func=lambda message: message.text == "🧪 Test Alert")
 def handle_test_alert(message):
