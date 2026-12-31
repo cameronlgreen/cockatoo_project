@@ -366,9 +366,10 @@ def main():
         for box in det.boxes:
             lbl = detector.names[int(box.cls[0])]
             conf = float(box.conf[0])
-            if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= 0.35:
-                bx1, by1, bx2, by2 = map(int, box.xyxy[0])
-                bw, bh = bx2 - bx1, by2 - by1
+            bx1, by1, bx2, by2 = map(int, box.xyxy[0])
+            bw, bh = bx2 - bx1, by2 - by1
+            min_conf = 0.15 if (bw * bh) >= 35000 else 0.35
+            if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= min_conf:
                 if 60 <= bw <= MAX_BIRD_BOX_W and 55 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.2:
                     crop = feeder_roi[by1:by2, bx1:bx2]
                     if crop.size > 0:
