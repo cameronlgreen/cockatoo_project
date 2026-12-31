@@ -284,8 +284,8 @@ def crop_sharpness_var(img):
 
 # --- KOOKABURRA & SAFE-BIRD VETO SAFEGUARD ---
 MAX_ARM_SKIN_RATIO = 0.35
-MAX_BIRD_BOX_W = 350
-MAX_BIRD_BOX_H = 320
+MAX_BIRD_BOX_W = 435
+MAX_BIRD_BOX_H = 338
 
 def looks_like_human_arm(crop, roi_shape):
     if crop is None or crop.size == 0:
@@ -371,7 +371,9 @@ def main():
             min_conf = 0.15 if (bw * bh) >= 35000 else 0.35
             if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= min_conf:
                 if 60 <= bw <= MAX_BIRD_BOX_W and 55 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.2:
-                    crop = feeder_roi[by1:by2, bx1:bx2]
+                    pad_x, pad_y = int(bw * 0.20), int(bh * 0.20)
+                    rh, rw = feeder_roi.shape[:2]
+                    crop = feeder_roi[max(0, by1 - pad_y):min(rh, by2 + pad_y), max(0, bx1 - pad_x):min(rw, bx2 + pad_x)]
                     if crop.size > 0:
                         crops.append((crop, bw, bh, lbl, conf))
 
