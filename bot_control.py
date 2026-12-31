@@ -61,9 +61,9 @@ def handle_snapshot(message):
             return
         os.makedirs("manual_snaps", exist_ok=True)
         out_path = f"manual_snaps/snap_{datetime.now().strftime('%d%b_%H-%M-%S')}.jpg"
-        cv2.imwrite(out_path, frame)
+        cv2.imwrite(out_path, frame, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
         with open(out_path, "rb") as f:
-            bot.send_photo(message.chat.id, f, caption=f"📸 {out_path}", reply_markup=get_keyboard())
+            bot.send_photo(message.chat.id, f, caption=f"📸 {out_path}", reply_markup=get_keyboard(), timeout=30)
     except Exception as e:
         bot.reply_to(message, f"⚠️ Snapshot error: {e}")
 
