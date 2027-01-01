@@ -44,26 +44,79 @@ def is_authorized(message):
     return message.from_user.id == AUTHORIZED_USER_ID
 
 
+def _categorize_and_send(chat_id, frame_copy, base_ts):
+    try:
+        import os, cv2
+        from ultralytics import YOLO
+
+        h, w = frame_copy.shape[:2]
+        # Active feeder ROI crop
+        y1_roi, y2_roi = int(h * 0.15), int(h * 0.72)
+        roi = frame_copy[y1_roi:y2_roi, 0:w].copy()
+
+        det_model = YOLO("runs/detect/feeder_detector_v4/weights/best.pt")
+        clf_model = YOLO("runs/classify/bird_classifier_v10/weights/best.pt")
+
+        res = det_model(roi, imgsz=320, conf=0.20, verbose=False)[0]
+        boxes = res.boxes or []
+        if len(boxes) == 0:
+            bot.send_message(chat_id, f"🔍 No bird detected in ROI ({base_ts}).", reply_markup=get_keyboard())
+            return
+
+        os.makedirs("manual_snaps/crops", exist_ok=True)
+        labels = []
+        for idx, b in enumerate(boxes):
+            x1, y1, x2, y2 = map(int, b.xyxy[0])
+            x1, y1 = max(0, x1), max(0, y1)
+            x2, y2 = min(roi.shape[1], x2), min(roi.shape[0], y2)
+            crop = roi[y1:y2, x1:x2]
+            if crop.size == 0:
+                continue
+
+            cr = clf_model(crop, imgsz=224, verbose=False)[0]
+            top_idx = cr.probs.top5[0]
+            sp = cr.names[top_idx]
+            cf = float(cr.probs.data[top_idx]) * 100.0
+            labels.append(f"{sp.upper()} ({cf:.1f}%)")
+
+            crop_path = f"manual_snaps/crops/snap_{base_ts}_{idx}_{sp}_{int(cf)}.jpg"
+            cv2.imwrite(crop_path, crop)
+
+            cv2.rectangle(roi, (x1, y1), (x2, y2), (0, 255, 0), 2)
+            cv2.putText(roi, f"{sp} {cf:.0f}%", (x1, max(20, y1 - 8)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2)
+
+        ann_path = f"manual_snaps/snap_{base_ts}_labeled.jpg"
+        cv2.imwrite(ann_path, roi, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+        caption = "🏷️ " + " | ".join(labels) if labels else "🔍 No valid crops"
+        with open(ann_path, "rb") as f:
+            bot.send_photo(chat_id, f, caption=caption, reply_markup=get_keyboard(), timeout=30)
+    except Exception as e:
+        print(f"[SNAP CATEGORIZE ERROR] {e}", flush=True)
+        bot.send_message(chat_id, f"⚠️ Categorisation error: {e}")
+
 @bot.message_handler(func=lambda message: message.text == "📸 Take Snapshot")
 def handle_snapshot(message):
     if not is_authorized(message):
         return
     try:
-        import os
+        import os, threading
         os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
         cap = cv2.VideoCapture("rtsp://cockatoo:cockatoo1234@192.168.1.147:554/stream2", cv2.CAP_FFMPEG)
         ret, frame = False, None
-        for _ in range(5):
+        for _ in range(2):
             ret, frame = cap.read()
         cap.release()
         if not ret or frame is None:
             bot.reply_to(message, "⚠️ Could not grab frame from camera.")
             return
         os.makedirs("manual_snaps", exist_ok=True)
-        out_path = f"manual_snaps/snap_{datetime.now().strftime('%d%b_%H-%M-%S')}.jpg"
+        base_ts = datetime.now().strftime("%d%b_%H-%M-%S")
+        out_path = f"manual_snaps/snap_{base_ts}.jpg"
         cv2.imwrite(out_path, frame, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
         with open(out_path, "rb") as f:
-            bot.send_photo(message.chat.id, f, caption=f"📸 {out_path}", reply_markup=get_keyboard(), timeout=30)
+            bot.send_photo(message.chat.id, f, caption=f"📸 {out_path} (categorising...)", reply_markup=get_keyboard(), timeout=30)
+        threading.Thread(target=_categorize_and_send, args=(message.chat.id, frame.copy(), base_ts), daemon=True).start()
     except Exception as e:
         bot.reply_to(message, f"⚠️ Snapshot error: {e}")
 
