@@ -368,7 +368,7 @@ def main():
             conf = float(box.conf[0])
             bx1, by1, bx2, by2 = map(int, box.xyxy[0])
             bw, bh = bx2 - bx1, by2 - by1
-            min_conf = 0.15 if (bw * bh) >= 35000 else 0.35
+            min_conf = 0.15 if (bw * bh) >= 15000 else 0.25
             if lbl in ("bird", "rosella", "king_parrot", "lorikeet", "rainbow_lorikeet", "kookaburra", "magpie", "cockatoo", "galah", "pigeon", "dove") and conf >= min_conf:
                 if 60 <= bw <= MAX_BIRD_BOX_W and 55 <= bh <= MAX_BIRD_BOX_H and (max(bw, bh) / max(1, min(bw, bh))) <= 2.2:
                     pad_x, pad_y = int(bw * 0.20), int(bh * 0.20)
@@ -441,7 +441,7 @@ def main():
                 safe_msg = f"Red-Plumage Guard blocked GALAH ({top1_c*100:.1f}%, red={vivid_crimson_ratio*100:.1f}%) - Likely Rosella"
                 continue
 
-            if top1 == "galah" and top1_c < 0.95 and (kp_in_top5 or has_vivid_red_or_green):
+            if False and top1 == "galah" and top1_c < 0.95 and (kp_in_top5 or has_vivid_red_or_green):
                 frame_has_safe = True
                 safe_msg = f"Color/Top5 Guard blocked false GALAH ({top1_c*100:.1f}%) - Likely King Parrot"
                 continue
